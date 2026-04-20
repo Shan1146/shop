@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SHOP.HUB PRO MAX</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+<style>
+body { background:#f6f6f6; font-family:sans-serif; }
+
+.navbar {
+  background: rgba(255,255,255,0.85);
+  backdrop-filter: blur(10px);
+}
+
+.product-card {
+  border-radius:16px;
+  transition:0.3s;
+}
+.product-card:hover {
+  transform: translateY(-5px);
+  box-shadow:0 10px 20px rgba(0,0,0,0.1);
+}
+
+.product-img {
+  height:160px;
+  object-fit:cover;
+  border-radius:12px;
+}
+
+.category-scroll {
+  display:flex;
+  overflow-x:auto;
+  gap:10px;
+  padding:10px 0;
+}
+
+.category-pill {
+  padding:6px 14px;
+  background:white;
+  border-radius:50px;
+  border:1px solid #ddd;
+  cursor:pointer;
+  white-space:nowrap;
+}
+
+.category-pill.active {
+  background:black;
+  color:white;
+}
+</style>
+</head>
+
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar p-3 mb-3">
+<div class="container d-flex justify-content-between align-items-center">
+
+<b>SHON STORE</b>
+
+<input id="searchInput" class="form-control w-50" placeholder="Search products...">
+
+<i class="bi bi-person-circle fs-4" data-bs-toggle="modal" data-bs-target="#loginModal"></i>
+
+</div>
+</nav>
+
+<div class="container">
+
+<!-- CATEGORY -->
+<div class="category-scroll mb-3">
+<div class="category-pill active" onclick="setCategory('all')">All</div>
+<div class="category-pill" onclick="setCategory('Fashion')">Fashion</div>
+<div class="category-pill" onclick="setCategory('Tech')">Tech</div>
+<div class="category-pill" onclick="setCategory('Home')">Home</div>
+</div>
+
+<!-- ADMIN PANEL -->
+<div id="adminPanel" style="display:none;" class="card p-3 mb-4">
+<h5>Admin Panel</h5>
+
+<input id="importLink" class="form-control mb-2" placeholder="Paste product link">
+<button onclick="importProduct()" class="btn btn-primary mb-3">Import Product</button>
+
+<input id="pName" class="form-control mb-2" placeholder="Name">
+<input id="pPrice" class="form-control mb-2" placeholder="Price">
+<input id="pImg" class="form-control mb-2" placeholder="Image URL">
+<input id="pShopee" class="form-control mb-2" placeholder="Shopee Link">
+<input id="pLazada" class="form-control mb-2" placeholder="Lazada Link">
+<input id="pTiktok" class="form-control mb-2" placeholder="TikTok Link">
+<input id="pCategory" class="form-control mb-2" placeholder="Category">
+
+<button onclick="addProduct()" class="btn btn-dark w-100">Add Product</button>
+</div>
+
+<!-- PRODUCTS -->
+<div class="row" id="productList"></div>
+
+</div>
+
+<!-- LOGIN MODAL -->
+<div class="modal fade" id="loginModal">
+<div class="modal-dialog modal-dialog-centered">
+<div class="modal-content p-4 text-center">
+
+<h5>Login</h5>
+
+<button onclick="googleLogin()" class="btn btn-danger w-100 mb-2">
+<i class="bi bi-google"></i> Sign in with Google
+</button>
+
+<input id="email" class="form-control mb-2" placeholder="Email">
+<input id="password" type="password" class="form-control mb-2" placeholder="Password">
+
+<button onclick="loginEmail()" class="btn btn-dark w-100 mb-2">Login</button>
+<button onclick="registerEmail()" class="btn btn-outline-dark w-100 mb-2">Register</button>
+<button onclick="logout()" class="btn btn-danger w-100">Logout</button>
+
+</div>
+</div>
+</div>
+
+<!-- CHECKOUT -->
+<div class="modal fade" id="checkoutModal">
+<div class="modal-dialog modal-dialog-centered">
+<div class="modal-content p-4 text-center">
+
+<h5 id="modalProductName"></h5>
+
+<a id="linkShopee" class="btn btn-warning mb-2" target="_blank">Shopee</a>
+<a id="linkLazada" class="btn btn-primary mb-2" target="_blank">Lazada</a>
+<a id="linkTiktok" class="btn btn-dark mb-2" target="_blank">TikTok</a>
+
+</div>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { 
+getAuth, GoogleAuthProvider, signInWithPopup,
+createUserWithEmailAndPassword, signInWithEmailAndPassword,
+signOut, onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+import {
+getFirestore, collection, addDoc, getDocs
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+// 🔥 YOUR FIREBASE CONFIG
+const firebaseConfig = {
+  apiKey: "AIzaSyDTbzX86QL2VVhViWrtJedh1mTiVIzYASE",
+  authDomain: "affiliate-store-406e6.firebaseapp.com",
+  projectId: "affiliate-store-406e6",
+  storageBucket: "affiliate-store-406e6.firebasestorage.app",
+  messagingSenderId: "558404186572",
+  appId: "1:558404186572:web:7a04b9e2039bc880fb2d69",
+  measurementId: "G-CBLJLT94QQ"
+};
+
+const ADMIN_EMAIL = "seancarlo1146@gmail.com";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const provider = new GoogleAuthProvider();
+
+// GLOBAL
+window.db = db;
+window.collection = collection;
+window.addDoc = addDoc;
+window.getDocs = getDocs;
+
+// 🔐 GOOGLE LOGIN
+window.googleLogin = async () => {
+  await signInWithPopup(auth, provider);
+};
+
+// 🔐 EMAIL LOGIN
+window.loginEmail = async () => {
+  await signInWithEmailAndPassword(auth, email.value, password.value);
+};
+
+window.registerEmail = async () => {
+  await createUserWithEmailAndPassword(auth, email.value, password.value);
+};
+
+window.logout = async () => {
+  await signOut(auth);
+};
+
+// ADMIN CHECK
+onAuthStateChanged(auth, (user) => {
+  if (user && user.email === ADMIN_EMAIL) {
+    adminPanel.style.display = "block";
+  } else {
+    adminPanel.style.display = "none";
+  }
+});
+</script>
+
+<script>
+let allProducts = [];
+let currentCategory = "all";
+
+// ADD PRODUCT
+async function addProduct() {
+  await addDoc(collection(db, "products"), {
+    name: pName.value,
+    price: pPrice.value,
+    img: pImg.value,
+    shopee: pShopee.value,
+    lazada: pLazada.value,
+    tiktok: pTiktok.value,
+    category: pCategory.value
+  });
+
+  loadProducts();
+}
+
+// IMPORT FIX
+function importProduct() {
+  const url = importLink.value;
+
+  pName.value = "Imported Product";
+  pPrice.value = "999";
+  pImg.value = "https://via.placeholder.com/300";
+  pShopee.value = url;
+}
+
+// LOAD PRODUCTS
+async function loadProducts() {
+  const snap = await getDocs(collection(db, "products"));
+
+  allProducts = [];
+
+  snap.forEach(d => allProducts.push(d.data()));
+
+  // fallback sample products
+  if(allProducts.length === 0){
+    allProducts = [
+      {name:"Watch",price:"2450",img:"https://images.unsplash.com/photo-1523275335684",category:"Fashion"},
+      {name:"Earbuds",price:"999",img:"https://images.unsplash.com/photo-1585386959984",category:"Tech"},
+      {name:"Lamp",price:"899",img:"https://images.unsplash.com/photo-1507473885765",category:"Home"}
+    ];
+  }
+
+  render();
+}
+
+// RENDER
+function render(){
+  productList.innerHTML = "";
+
+  let filtered = allProducts.filter(p =>
+    (currentCategory==="all" || p.category===currentCategory) &&
+    p.name.toLowerCase().includes(searchInput.value.toLowerCase())
+  );
+
+  filtered.forEach(p=>{
+    productList.innerHTML += `
+    <div class="col-6 col-md-4 col-lg-3 mb-3">
+      <div class="card product-card p-2">
+        <img src="${p.img}" class="product-img w-100 mb-2">
+        <h6>${p.name}</h6>
+        <b>₱${p.price}</b>
+
+        <button class="btn btn-dark mt-2"
+        data-bs-toggle="modal"
+        data-bs-target="#checkoutModal"
+        onclick="openModal('${p.name}','${p.shopee}','${p.lazada}','${p.tiktok}')">
+        Buy
+        </button>
+      </div>
+    </div>`;
+  });
+}
+
+// CATEGORY
+function setCategory(cat){
+  currentCategory = cat;
+  render();
+}
+
+// SEARCH
+searchInput.addEventListener("input", render);
+
+// MODAL
+function openModal(n,s,l,t){
+  modalProductName.innerText=n;
+  linkShopee.href=s;
+  linkLazada.href=l;
+  linkTiktok.href=t;
+}
+
+// INIT
+loadProducts();
+</script>
+
+</body>
+</html>
